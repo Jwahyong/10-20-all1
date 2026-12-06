@@ -1,0 +1,76 @@
+name: Update Market Data
+
+on:
+  schedule:
+    - cron: "0 23 * * 1-5" # 평일 한국시간 오전 8시 실행
+  workflow_dispatch:        # Actions 탭에서 수동 즉시 실행 가능
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install yfinance
+      - name: Fetch market data and update data.json
+        run: |
+          python - << 'EOF'
+          import json
+          from datetime import datetime, timezone, timedelta
+          import yfinance as yf
+
+          with open("data.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          tickers = {
+              "us10y": ("^TNX", True),
+              "dji":   ("^DJI", False),
+              "ixic":  ("^IXIC", False),
+              "gspc":  ("^GSPC", False),
+              "ks11":  ("^KS11", False),
+              "kq11":  ("^KQ11", False),
+          }
+
+          latest_sp = None
+          for item in data["market"]:
+              k = item["key"]
+              if k not in tickers:
+                  continue
+              sym, is_yield = tickers[k]
+              hist = yf.Ticker(sym).history(period="5d")
+              if len(hist) >= 2:
+                  prev_c = float(hist["Close"].iloc[-2])
+                  curr_c = float(hist["Close"].iloc[-1])
+                  if is_yield:
+                      item["value"] = f"{curr_c:.2f}%"
+                      diff = curr_c - prev_c
+                      item["change"] = f"{diff:+.2f}%p"
+                  else:
+                      item["value"] = f"{curr_c:,.0f}"
+                      pct = (curr_c - prev_c) / prev_c * 100
+                      item["change"] = f"{pct:+.2f}%"
+                  if k == "gspc":
+                      latest_sp = round(curr_c, 1)
+
+          kst = timezone(timedelta(hours=9))
+          now_kst = datetime.now(kst)
+          data["updatedAt"] = now_kst.strftime("%Y-%m-%d %H:%M KST")
+
+          if latest_sp is not None and data["series"]["sp500"]:
+              data["series"]["sp500"][-1] = latest_sp
+
+          with open("data.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          EOF
+      - name: Commit updated data.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data.json
+          git diff --cached --quiet || git commit -m "chore: update market data"
+          git push
