@@ -2,7 +2,7 @@ name: Update Market Data
 
 on:
   schedule:
-    - cron: "0 23 * * 1-5" # 평일 한국시간 오전 8시 실행
+    - cron: "0 23 * * 1-5" # 평일 한국시간 오전 8시 자동 실행
   workflow_dispatch:        # Actions 탭에서 수동 즉시 실행 가능
 
 permissions:
@@ -36,7 +36,6 @@ jobs:
               "kq11":  ("^KQ11", False),
           }
 
-          latest_sp = None
           for item in data["market"]:
               k = item["key"]
               if k not in tickers:
@@ -48,21 +47,18 @@ jobs:
                   curr_c = float(hist["Close"].iloc[-1])
                   if is_yield:
                       item["value"] = f"{curr_c:.2f}%"
-                      diff = curr_c - prev_c
-                      item["change"] = f"{diff:+.2f}%p"
+                      item["change"] = f"{curr_c - prev_c:+.2f}%p"
                   else:
                       item["value"] = f"{curr_c:,.0f}"
-                      pct = (curr_c - prev_c) / prev_c * 100
-                      item["change"] = f"{pct:+.2f}%"
-                  if k == "gspc":
-                      latest_sp = round(curr_c, 1)
+                      item["change"] = f"{(curr_c - prev_c) / prev_c * 100:+.2f}%"
+
+          # S&P 500 최근 6개월 월별 종가 추세선 데이터 자동 반영
+          sp_monthly = yf.Ticker("^GSPC").history(period="6mo", interval="1mo")["Close"].dropna()
+          if len(sp_monthly) > 0:
+              data["series"]["sp500"] = [round(float(v), 1) for v in sp_monthly.tolist()]
 
           kst = timezone(timedelta(hours=9))
-          now_kst = datetime.now(kst)
-          data["updatedAt"] = now_kst.strftime("%Y-%m-%d %H:%M KST")
-
-          if latest_sp is not None and data["series"]["sp500"]:
-              data["series"]["sp500"][-1] = latest_sp
+          data["updatedAt"] = datetime.now(kst).strftime("%Y-%m-%d %H:%M KST")
 
           with open("data.json", "w", encoding="utf-8") as f:
               json.dump(data, f, ensure_ascii=False, indent=2)
