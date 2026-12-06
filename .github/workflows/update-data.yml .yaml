@@ -1,0 +1,46 @@
+- name: Fetch market data and update data.json
+        run: |
+          python - << 'EOF'
+          import json
+          from datetime import datetime, timezone, timedelta
+          import yfinance as yf
+
+          with open("data.json", "r", encoding="utf-8") as f:
+              data = json.load(f)
+
+          tickers = {
+              "us10y": ("^TNX", True),
+              "dji":   ("^DJI", False),
+              "ixic":  ("^IXIC", False),
+              "gspc":  ("^GSPC", False),
+              "ks11":  ("^KS11", False),
+              "kq11":  ("^KQ11", False),
+          }
+
+          for item in data["market"]:
+              k = item["key"]
+              if k not in tickers:
+                  continue
+              sym, is_yield = tickers[k]
+              hist = yf.Ticker(sym).history(period="5d")
+              if len(hist) >= 2:
+                  prev_c = float(hist["Close"].iloc[-2])
+                  curr_c = float(hist["Close"].iloc[-1])
+                  if is_yield:
+                      item["value"] = f"{curr_c:.2f}%"
+                      item["change"] = f"{curr_c - prev_c:+.2f}%p"
+                  else:
+                      item["value"] = f"{curr_c:,.0f}"
+                      item["change"] = f"{(curr_c - prev_c) / prev_c * 100:+.2f}%"
+
+          # S&P 500 최근 6개월 추세선 데이터 자동 반영
+          sp_monthly = yf.Ticker("^GSPC").history(period="6mo", interval="1mo")["Close"].dropna()
+          if len(sp_monthly) > 0:
+              data["series"]["sp500"] = [round(float(v), 1) for v in sp_monthly.tolist()]
+
+          kst = timezone(timedelta(hours=9))
+          data["updatedAt"] = datetime.now(kst).strftime("%Y-%m-%d %H:%M KST")
+
+          with open("data.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, ensure_ascii=False, indent=2)
+          EOF
