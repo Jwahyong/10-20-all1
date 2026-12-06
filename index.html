@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DC 개인투자용 국채 & 시장 지표 대시보드</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+    body { margin: 0; padding: 16px; background: #f3f5f8; color: #191f28; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
+    h1 { font-size: 20px; margin: 0 0 4px; }
+    .sub { font-size: 12.5px; color: #6b7684; }
+    .btn { padding: 9px 13px; border-radius: 10px; border: none; font-size: 13px; font-weight: 600; cursor: pointer; }
+    .btn-primary { background: #03c75a; color: #fff; }
+    .btn-sub { background: #e5e8eb; color: #333d4b; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .card { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.05); }
+    .card-title { font-size: 13px; color: #6b7684; font-weight: 600; margin-bottom: 6px; }
+    .main-val { font-size: 19px; font-weight: 700; }
+    .detail { font-size: 12.5px; color: #4e5968; margin-top: 5px; }
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: #e8f3ff; color: #1b64da; margin-left: 4px; }
+    .chart-box { position: relative; height: 260px; }
+    .editor { display: none; margin-bottom: 16px; border: 1.5px solid #03c75a; }
+    .editor.open { display: block; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 600; color: #4e5968; margin-bottom: 4px; }
+    .field input { width: 100%; padding: 8px 10px; border: 1px solid #d1d6db; border-radius: 8px; font-size: 13.5px; }
+    .editor-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+    .toast { font-size: 12.5px; color: #03c75a; margin-top: 8px; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div>
+        <h1>DC 개인투자용 국채 · 주요 지수 & 추세선</h1>
+        <div class="sub" id="updatedAt">데이터 불러오는 중...</div>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-sub" onclick="reloadRemote()">자동 데이터 새로고침</button>
+        <button class="btn btn-primary" onclick="toggleEditor()">수동 입력 / 편집</button>
+      </div>
+    </div>
+
+    <!-- 수동 입력 / 편집 패널 -->
+    <div class="card editor" id="editorPanel">
+      <div class="card-title">수동 입력 및 데이터 수정 (즉시 화면 반영 · 브라우저 저장 · data.json 복사)</div>
+      <div class="form-grid">
+        <div class="field">
+          <label>국채 10년 표면금리 (%)</label>
+          <input type="number" step="any" id="inB10Base" />
+        </div>
+        <div class="field">
+          <label>국채 10년 가산금리 (%)</label>
+          <input type="number" step="any" id="inB10Spread" />
+        </div>
+        <div class="field">
+          <label>국채 20년 표면금리 (%)</label>
+          <input type="number" step="any" id="inB20Base" />
+        </div>
+        <div class="field">
+          <label>국채 20년 가산금리 (%)</label>
+          <input type="number" step="any" id="inB20Spread" />
+        </div>
+        <div class="field">
+          <label>미국국채 10년 금리</label>
+          <input type="text" id="inUs10y" />
+        </div>
+        <div class="field">
+          <label>다우존스</label>
+          <input type="text" id="inDji" />
+        </div>
+        <div class="field">
+          <label>나스닥</label>
+          <input type="text" id="inIxic" />
+        </div>
+        <div class="field">
+          <label>S&amp;P 500</label>
+          <input type="text" id="inGspc" />
+        </div>
+        <div class="field">
+          <label>코스피</label>
+          <input type="text" id="inKs11" />
+        </div>
+        <div class="field">
+          <label>코스닥</label>
+          <input type="text" id="inKq11" />
+        </div>
+      </div>
+
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field">
+          <label>추세선 라벨 (쉼표 구분)</label>
+          <input type="text" id="inLabels" />
+        </div>
+        <div class="field">
+          <label>국채 10년 합산금리 이력 (쉼표 구분)</label>
+          <input type="text" id="inSeriesB10" />
+        </div>
+        <div class="field">
+          <label>국채 20년 합산금리 이력 (쉼표 구분)</label>
+          <input type="text" id="inSeriesB20" />
+        </div>
+        <div class="field">
+          <label>S&amp;P 500 이력 (쉼표 구분)</label>
+          <input type="text" id="inSeriesSp" />
+        </div>
+      </div>
+
+      <div class="editor-actions">
+        <button class="btn btn-primary" onclick="applyManual()">입력값 적용 및 기기 저장</button>
+        <button class="btn btn-sub" onclick="copyDataJson()">GitHub용 data.json 복사</button>
+        <button class="btn btn-sub" onclick="clearLocalOverride()">수동 저장 초기화(자동값 복원)</button>
+      </div>
+      <div class="toast" id="toast"></div>
+    </div>
+
+    <!-- 1. DC 개인투자용 국채 10년 / 20년 -->
+    <div class="grid-2" id="bondCards"></div>
+
+    <!-- 2. 미국국채 & 주요 지수 -->
+    <div class="grid-3" id="marketCards"></div>
+
+    <!-- 3. 추세선 차트 -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">국채 10년·20년 금리 &amp; 추세선 (%)</div>
+        <div class="chart-box"><canvas id="bondTrendChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">S&amp;P 500 &amp; 추세선</div>
+        <div class="chart-box"><canvas id="sp500TrendChart"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "dc_bond_dashboard_manual_v1";
+    let appData = null;
+    let bondChart = null;
+    let spChart = null;
+
+    function calcLinearTrend(values) {
+      const n = values.length;
+      if (n < 2) return values;
+      let sumX = 0, sumY = 0, sumXY = 0, sumXX = 0;
+      for (let i = 0; i < n; i++) {
+        sumX += i;
+        sumY += values[i];
+        sumXY += i * values[i];
+        sumXX += i * i;
+      }
+      const slope = (n * sumXY - sumX * sumY) / (n * sumXX - sumX * sumX);
+      const intercept = (sumY - slope * sumX) / n;
+      return values.map((_, i) => Number((intercept + slope * i).toFixed(3)));
+    }
+
+    function renderAll(data, sourceTag) {
+      appData = data;
+      document.getElementById("updatedAt").textContent = `기준: ${data.updatedAt} (${sourceTag})`;
+
+      // 국채 카드
+      const bondCardsEl = document.getElementById("bondCards");
+      bondCardsEl.innerHTML = "";
+      [data.bonds.y10, data.bonds.y20].forEach(b => {
+        const total = (Number(b.base) + Number(b.spread)).toFixed(3).replace(/\.?0+$/, "");
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="card-title">${b.name} <span class="badge">합산 ${total}%</span></div>
+          <div class="main-val">표면 ${Number(b.base).toFixed(3).replace(/\.?0+$/, "")}% + 가산 ${Number(b.spread).toFixed(3).replace(/\.?0+$/, "")}%</div>
+          <div class="detail">만기 보유 시 표면+가산금리 기준 적용</div>
+        `;
+        bondCardsEl.appendChild(div);
+      });
+
+      // 시장 지표 카드
+      const marketCardsEl = document.getElementById("marketCards");
+      marketCardsEl.innerHTML = "";
+      data.market.forEach(m => {
+        const div = document.createElement("div");
+        div.className = "card";
+        div.innerHTML = `
+          <div class="card-title">${m.label}</div>
+          <div class="main-val">${m.value}</div>
+          <div class="detail">${m.change || ""}</div>
+        `;
+        marketCardsEl.appendChild(div);
+      });
+
+      // 차트 갱신
+      if (bondChart) bondChart.destroy();
+      bondChart = new Chart(document.getElementById("bondTrendChart"), {
+        type: "line",
+        data: {
+          labels: data.series.labels,
+          datasets: [
+            { label: "10년 금리(%)", data: data.series.bond10, borderColor: "#1b64da", tension: 0.25 },
+            { label: "10년 추세선", data: calcLinearTrend(data.series.bond10), borderColor: "#1b64da", borderDash: [5, 5], pointRadius: 0 },
+            { label: "20년 금리(%)", data: data.series.bond20, borderColor: "#03c75a", tension: 0.25 },
+            { label: "20년 추세선", data: calcLinearTrend(data.series.bond20), borderColor: "#03c75a", borderDash: [5, 5], pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      if (spChart) spChart.destroy();
+      spChart = new Chart(document.getElementById("sp500TrendChart"), {
+        type: "line",
+        data: {
+          labels: data.series.labels,
+          datasets: [
+            { label: "S&P 500", data: data.series.sp500, borderColor: "#e11d48", tension: 0.25 },
+            { label: "S&P 500 추세선", data: calcLinearTrend(data.series.sp500), borderColor: "#191f28", borderDash: [6, 4], pointRadius: 0 }
+          ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      fillEditor(data);
+    }
+
+    function fillEditor(data) {
+      document.getElementById("inB10Base").value = data.bonds.y10.base;
+      document.getElementById("inB10Spread").value = data.bonds.y10.spread;
+      document.getElementById("inB20Base").value = data.bonds.y20.base;
+      document.getElementById("inB20Spread").value = data.bonds.y20.spread;
+
+      const findM = k => (data.market.find(x => x.key === k) || {}).value || "";
+      document.getElementById("inUs10y").value = findM("us10y");
+      document.getElementById("inDji").value = findM("dji");
+      document.getElementById("inIxic").value = findM("ixic");
+      document.getElementById("inGspc").value = findM("gspc");
+      document.getElementById("inKs11").value = findM("ks11");
+      document.getElementById("inKq11").value = findM("kq11");
+
+      document.getElementById("inLabels").value = data.series.labels.join(", ");
+      document.getElementById("inSeriesB10").value = data.series.bond10.join(", ");
+      document.getElementById("inSeriesB20").value = data.series.bond20.join(", ");
+      document.getElementById("inSeriesSp").value = data.series.sp500.join(", ");
+    }
+
+    function toggleEditor() {
+      document.getElementById("editorPanel").classList.toggle("open");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      setTimeout(() => (el.textContent = ""), 2500);
+    }
+
+    function applyManual() {
+      const parseNums = str => str.split(",").map(s => Number(s.trim())).filter(n => !Number.isNaN(n));
+      const parseStrs = str => str.split(",").map(s => s.trim()).filter(Boolean);
+
+      const next = JSON.parse(JSON.stringify(appData));
+      next.updatedAt = new Date().toLocaleString("ko-KR");
+      next.bonds.y10.base = parseFloat(document.getElementById("inB10Base").value) || 0;
+      next.bonds.y10.spread = parseFloat(document.getElementById("inB10Spread").value) || 0;
+      next.bonds.y20.base = parseFloat(document.getElementById("inB20Base").value) || 0;
+      next.bonds.y20.spread = parseFloat(document.getElementById("inB20Spread").value) || 0;
+
+      const mapVal = {
+        us10y: document.getElementById("inUs10y").value,
+        dji: document.getElementById("inDji").value,
+        ixic: document.getElementById("inIxic").value,
+        gspc: document.getElementById("inGspc").value,
+        ks11: document.getElementById("inKs11").value,
+        kq11: document.getElementById("inKq11").value
+      };
+      next.market.forEach(m => { if (mapVal[m.key] !== undefined) m.value = mapVal[m.key]; });
+
+      next.series.labels = parseStrs(document.getElementById("inLabels").value);
+      next.series.bond10 = parseNums(document.getElementById("inSeriesB10").value);
+      next.series.bond20 = parseNums(document.getElementById("inSeriesB20").value);
+      next.series.sp500 = parseNums(document.getElementById("inSeriesSp").value);
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      renderAll(next, "수동 입력 저장됨");
+      showToast("화면과 기기 브라우저에 적용되었습니다.");
+    }
+
+    function copyDataJson() {
+      const jsonStr = JSON.stringify(appData, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        showToast("data.json 형식으로 복사되었습니다. GitHub의 data.json에 붙여넣으면 모든 기기에 반영됩니다.");
+      });
+    }
+
+    function clearLocalOverride() {
+      localStorage.removeItem(STORAGE_KEY);
+      loadInitial();
+      showToast("수동 저장을 초기화하고 data.json 자동 데이터로 복원했습니다.");
+    }
+
+    async function loadRemoteJson() {
+      const res = await fetch("./data.json?t=" + Date.now());
+      if (!res.ok) throw new Error("data.json 로드 실패");
+      return await res.json();
+    }
+
+    async function reloadRemote() {
+      localStorage.removeItem(STORAGE_KEY);
+      await loadInitial();
+      showToast("최신 data.json 데이터를 불러왔습니다.");
+    }
+
+    async function loadInitial() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        renderAll(JSON.parse(saved), "수동 입력 모드");
+        return;
+      }
+      const remote = await loadRemoteJson();
+      renderAll(remote, "자동 연동 data.json");
+    }
+
+    loadInitial();
+  </script>
+</body>
+</html>
