@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30 12:08 KST",
+  "updatedAt": "2026-12-31 12:14 KST",
   "bonds": {
     "y10": {
       "name": "DC 개인용 국채 10년",
@@ -17,37 +17,37 @@
       "key": "us10y",
       "label": "미국국채 10년",
       "value": "5.06%",
-      "change": "+0.03%p"
+      "change": "-0.01%p"
     },
     {
       "key": "dji",
       "label": "다우존스",
-      "value": "50,456",
-      "change": "-0.05%"
+      "value": "49,963",
+      "change": "-0.98%"
     },
     {
       "key": "ixic",
       "label": "나스닥",
-      "value": "24,936",
-      "change": "-0.61%"
+      "value": "24,730",
+      "change": "-0.83%"
     },
     {
       "key": "gspc",
       "label": "S&P 500",
-      "value": "7,393",
-      "change": "-0.34%"
+      "value": "7,331",
+      "change": "-0.84%"
     },
     {
       "key": "ks11",
       "label": "코스피",
-      "value": "5,153",
-      "change": "-1.63%"
+      "value": "5,178",
+      "change": "-1.16%"
     },
     {
       "key": "kq11",
       "label": "코스닥",
-      "value": "771",
-      "change": "+1.19%"
+      "value": "779",
+      "change": "+2.27%"
     }
   ],
   "series": {
@@ -81,7 +81,7 @@
       7651.5,
       7580.1,
       7344.7,
-      7393.4
+      7331.4
     ]
   }
 }
